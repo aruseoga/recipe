@@ -1,13 +1,36 @@
 # ライブラリのインポート
 import requests
-from bs4 import BeautifulSoup
+import json
 import pandas as pd
 
-# 調べたい料理名
-food_name = "カレー"
+# 楽天レシピのカテゴリ一覧を取得
+raw_recipe_catebory = requests.get('https://app.rakuten.co.jp/services/api/Recipe/CategoryList/20170426?applicationId=xxxxx')
+recipe_category_data = json.loads(raw_recipe_category.text)
 
-# クックパッドの検索結果のURL
-base_url = "https://cookpad.com/search/" + food_name
+# データフレームにカテゴリ名とカテゴリIDを格納
+# category1 = 大カテゴリ
+# category2 = 中カテゴリ
+# category3 = 小カテゴリ
+# categoryID = レシピカテゴリのカテゴリID
+# categoryName = レシピカテゴリの名前
+
+parent_dict = {} # 親カテゴリの情報を保持するための空の辞書
+recipe_df = pd.DataFrame(columns=['category1','category2','category3','categoryId','categoryName']) # データフレームの作成
+
+# 大カテゴリ
+# ignore_index = True : インデックスを連番で自動的に割り当て
+for category in recipe_category_data['result']['large']:
+    recipe_df = recipe_df.append({'category1':category['categoryId'],'category2':"",'category3':"",'categoryId':category['categoryId'],'categoryName':category['categoryName']}, ignore_index=True)
+
+# 中カテゴリ
+for category in recipe_category_data['result']['medium']:
+    recipe_df = recipe_df.append({'category1':category['parentCategoryId'],'category2':category['categoryId'],'category3':"",'categoryId':str(category['parentCategoryId'])+"-"+str(category['categoryId']),'categoryName':category['categoryName']}, ignore_index=True)
+    parent_dict[str(category['categoryId'])] = category['parentCategoryId'] # 自身のカテゴリIDをキーとして、親カテゴリのIDを辞書に登録
+
+# 小カテゴリ
+for category in recipe_category_data['result']['small']:
+    recipe_df = recipe_df.append({'category1':parent_dict[category['parentCategoryId']],'category2':category['parentCategoryId'],'category3':category['categoryId'],'categoryId':parent_dict[category['parentCategoryId']]+"-"+str(category['parentCategoryId'])+"-"+str(category['categoryId']),'categoryName':category['categoryName']}, ignore_index=True)
+#ここまで
 
 # レシピのURLとタイトルを格納するリスト
 recipe_urls = []
